@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HR & Inventory Management</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Inter', sans-serif;
+}
+
+body {
+  display: flex;
+  background: #f4f6f9;
+  color: #333;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 250px;
+  background: linear-gradient(180deg, #0f172a, #020617);
+  color: #fff;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.logo {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 30px;
+  text-align: center;
+}
+
+.nav-link {
+  display: block;
+  padding: 12px 15px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: #cbd5f5;
+  transition: all .3s;
+}
+
+.nav-link:hover {
+  background: #1e293b;
+  color: #fff;
+}
+
+/* MAIN */
+.main {
+  flex: 1;
+  padding: 25px;
+  animation: fadeIn .6s ease;
+}
+
+.section {
+  display: none;
+}
+
+.section.active {
+  display: block;
+}
+
+h1 {
+  margin-bottom: 20px;
+}
+
+/* DASHBOARD */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.card {
+  background: #fff;
+  padding: 20px;
+  border-radius: 16px;
+  box-shadow: 0 8px 20px rgba(0,0,0,.08);
+  transition: transform .3s;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+}
+
+.card h2 {
+  font-size: 14px;
+  color: #64748b;
+}
+
+.card p {
+  font-size: 28px;
+  font-weight: 700;
+  margin-top: 10px;
+}
+
+/* TABLE */
+table {
+  width: 100%;
+  background: #fff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(0,0,0,.08);
+  margin-top: 15px;
+}
+
+th, td {
+  padding: 14px;
+  border-bottom: 1px solid #eee;
+}
+
+th {
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.btn {
+  background: linear-gradient(135deg, #2563eb, #1e40af);
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 10px;
+  cursor: pointer;
+  margin: 10px 0;
+}
+
+.btn-delete {
+  background: #dc2626;
+}
+
+/* MODAL */
+#modalBg {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.6);
+  display: none;
+  justify-content: center;
+  align-items: center;
+}
+
+#modalBox {
+  background: white;
+  padding: 25px;
+  border-radius: 18px;
+  width: 320px;
+}
+
+#modalBox input {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #64748b;
+}
+
+.modal-close:hover {
+  color: #dc2626;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 4px solid #e5e7eb;
+  border-top: 4px solid #2563eb;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 15px auto;
+  display: none;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+</style>
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="logo">🏢 HR SYSTEM</div>
+  <a class="nav-link" onclick="show('dashboard')">📊 Dashboard</a>
+  <a class="nav-link" onclick="show('inventory')">📦 Inventory</a>
+  <a class="nav-link" onclick="show('deliveries')">🚚 Deliveries</a>
+  <a class="nav-link" onclick="show('withdrawals')">📤 Withdrawals</a>
+  <a class="nav-link" onclick="show('reports')">📄 Generate Reports</a>
+
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="section active">
+  <h1>Dashboard Overview</h1>
+  <div class="cards">
+    <div class="card">
+      <h2>Total Items</h2>
+      <p id="totalItems">0</p>
+    </div>
+    <div class="card">
+      <h2>Total Quantity</h2>
+      <p id="totalQty">0</p>
+    </div>
+  </div>
+
+  <canvas id="inventoryChart" style="margin-top:30px;"></canvas>
+</div>
+
+<!-- INVENTORY -->
+<div id="inventory" class="section">
+  <h1>Inventory</h1>
+  <button class="btn" onclick="openModal('inventory')">+ Add Item</button>
+  <table id="inventoryTable"></table>
+</div>
+
+<!-- DELIVERIES -->
+<div id="deliveries" class="section">
+  <h1>Deliveries</h1>
+  <button class="btn" onclick="openModal('delivery')">+ Add Delivery</button>
+  <table id="deliveryTable"></table>
+</div>
+
+<!-- WITHDRAWALS -->
+<div id="withdrawals" class="section">
+  <h1>Withdrawals</h1>
+  <button class="btn" onclick="openModal('withdrawal')">+ Withdraw Item</button>
+  <table id="withdrawalTable"></table>
+</div>
+
+<!-- REPORTS -->
+<div id="reports" class="section">
+  <h1>PDF Reports</h1>
+
+  <div class="cards">
+
+    <!-- INVENTORY AS OF -->
+    <div class="card">
+      <h2>Inventory As Of</h2>
+      <input type="date" id="asOfDate" style="margin:10px 0;width:100%">
+      <button class="btn" onclick="generateInventoryAsOfPDF()">Generate PDF</button>
+    </div>
+
+    <!-- DELIVERIES REPORT -->
+    <div class="card">
+      <h2>Deliveries Report</h2>
+      <input type="date" id="delFrom" style="margin:6px 0;width:100%">
+      <input type="date" id="delTo" style="margin:6px 0;width:100%">
+      <button class="btn" onclick="generateDeliveriesPDF()">Generate PDF</button>
+    </div>
+
+    <!-- WITHDRAWALS REPORT -->
+    <div class="card">
+      <h2>Withdrawals Report</h2>
+      <input type="date" id="withFrom" style="margin:6px 0;width:100%">
+      <input type="date" id="withTo" style="margin:6px 0;width:100%">
+      <button class="btn" onclick="generateWithdrawalsPDF()">Generate PDF</button>
+    </div>
+  </div>
+
+
+</div>
+
+</div>
+
+<!-- MODAL -->
+<div id="modalBg">
+  <div id="modalBox"></div>
+</div>
+
+<script>
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbycQSjWUFy-VCGR3ubJVqCOG-BU-NKe9ZSzgCfPJ220Sjotl3oQbXKTm6KB3Mi4D52T2A/exec";
+let editType = null;
+
+function show(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function openModal(type) {
+  editType = type;
+  const m = document.getElementById('modalBox');
+
+  let content = `
+    <div class="modal-header">
+      <h3>${type === 'inventory' ? 'Add Inventory' :
+            type === 'delivery' ? 'Add Delivery' : 'Withdraw Item'}</h3>
+      <button class="modal-close" onclick="closeModal()">✖</button>
+    </div>
+  `;
+
+  if (type === 'inventory') {
+    content += `
+      <input id="name" placeholder="Item Name">
+      <input id="qty" type="number" placeholder="Quantity">
+      <button class="btn" id="saveBtn" onclick="save()">Save</button>
+      <div class="spinner" id="spinner"></div>
+
+    `;
+  }
+
+  if (type === 'delivery') {
+    content += `
+      <input id="name" placeholder="Item Name">
+      <input id="qty" type="number" placeholder="Quantity">
+      <input id="supplier" placeholder="Supplier">
+      <button class="btn" id="saveBtn" onclick="save()">Save</button>
+
+      <div class="spinner" id="spinner"></div>
+    `;
+  }
+
+  if (type === 'withdrawal') {
+    content += `
+      <input id="name" placeholder="Item Name">
+      <input id="qty" type="number" placeholder="Quantity">
+      <input id="user" placeholder="Requested By">
+      <button class="btn" id="saveBtn" onclick="save()">Save</button>
+
+      <div class="spinner" id="spinner"></div>
+    `;
+  }
+
+  m.innerHTML = content;
+  document.getElementById('modalBg').style.display = 'flex';
+}
+
+
+function generateInventoryAsOfPDF() {
+  const date = document.getElementById("asOfDate").value;
+  if (!date) return alert("Select a date");
+
+  window.open(
+    `${GOOGLE_SCRIPT_URL}?action=inventoryPDF&date=${date}`,
+    "_blank"
+  );
+}
+
+
+
+
+function closeModal() {
+  document.getElementById('modalBg').style.display = 'none';
+}
+
+function save() {
+  const btn = document.getElementById("saveBtn");
+  const spinner = document.getElementById("spinner");
+
+  btn.disabled = true;
+  spinner.style.display = "block";
+
+  const formData = new FormData();
+  formData.append("type", editType);
+  formData.append("name", document.getElementById("name").value);
+  formData.append("quantity", document.getElementById("qty").value);
+
+  if (document.getElementById("supplier"))
+    formData.append("supplier", document.getElementById("supplier").value);
+
+  if (document.getElementById("user"))
+    formData.append("user", document.getElementById("user").value);
+
+  fetch(GOOGLE_SCRIPT_URL, {
+    method: "POST",
+    body: formData
+  })
+  .then(res => res.text())
+  .then(msg => {
+    spinner.style.display = "none";
+    btn.disabled = false;
+
+    if (msg === "INSUFFICIENT") {
+      alert("❌ Not enough stock in inventory");
+      return;
+    }
+
+    closeModal();
+    loadData();
+  })
+  .catch(() => {
+    spinner.style.display = "none";
+    btn.disabled = false;
+    alert("⚠️ Error saving data");
+  });
+}
+
+
+function loadData() {
+  fetch(GOOGLE_SCRIPT_URL)
+    .then(r => r.json())
+    .then(data => {
+      buildInventory(data.inventory);
+      buildDeliveries(data.deliveries);
+      buildWithdrawals(data.withdrawals);
+      buildDashboard(data.inventory);
+    });
+}
+
+function buildInventory(items) {
+  inventoryTable.innerHTML = `
+  <tr><th>Item</th><th>Qty</th></tr>
+  ${items.map(i => `<tr><td>${i.name}</td><td>${i.quantity}</td></tr>`).join('')}
+  `;
+}
+
+function buildDeliveries(d) {
+  deliveryTable.innerHTML = `
+  <tr><th>Date</th><th>Item</th><th>Qty</th><th>Supplier</th></tr>
+  ${d.map(i => `<tr><td>${i.date}</td><td>${i.name}</td><td>${i.quantity}</td><td>${i.supplier}</td></tr>`).join('')}
+  `;
+}
+
+function buildWithdrawals(w) {
+  withdrawalTable.innerHTML = `
+  <tr><th>Date</th><th>Item</th><th>Qty</th><th>User</th></tr>
+  ${w.map(i => `<tr><td>${i.date}</td><td>${i.name}</td><td>${i.quantity}</td><td>${i.user}</td></tr>`).join('')}
+  `;
+}
+
+function buildDashboard(items) {
+  totalItems.textContent = items.length;
+  totalQty.textContent = items.reduce((a,b)=>a+Number(b.quantity),0);
+
+  new Chart(inventoryChart, {
+    type: 'bar',
+    data: {
+      labels: items.map(i=>i.name),
+      datasets: [{ data: items.map(i=>i.quantity) }]
+    }
+  });
+}
+
+function testClick() {
+  alert("Button is working");
+}
+
+
+function generateDeliveriesPDF() {
+  if (!delFrom.value || !delTo.value)
+    return alert("Select date range");
+
+  window.open(
+    `${GOOGLE_SCRIPT_URL}?action=deliveriesPDF&from=${delFrom.value}&to=${delTo.value}`,
+    "_blank"
+  );
+}
+
+
+
+
+function generateWithdrawalsPDF() {
+  if (!withFrom.value || !withTo.value)
+    return alert("Select date range");
+
+  window.open(
+    `${GOOGLE_SCRIPT_URL}?action=withdrawalsPDF&from=${withFrom.value}&to=${withTo.value}`,
+    "_blank"
+  );
+}
+
+
+
+loadData();
+
+</script>
+
+</body>
+</html>
